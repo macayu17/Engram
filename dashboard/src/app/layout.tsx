@@ -4,7 +4,6 @@ import { Geist_Mono, Hanken_Grotesk, Newsreader } from "next/font/google";
 
 import { AppFrame } from "@/components/AppFrame";
 import { Providers } from "@/components/Providers";
-import { RouteLoader } from "@/components/site/RouteLoader";
 import "./globals.css";
 
 const sans = Hanken_Grotesk({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
@@ -22,7 +21,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   const clerkPublishableKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim();
   const app = (
     <Providers>
-      <RouteLoader />
       <AppFrame authEnabled={Boolean(clerkPublishableKey)}>{children}</AppFrame>
     </Providers>
   );

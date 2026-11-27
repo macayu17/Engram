@@ -1,1 +1,0 @@
-from api.services.providers.openai import ChatCompletionsExtractionProvider as OllamaExtractionProvider

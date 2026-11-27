@@ -16,6 +16,7 @@ import {
 } from "@/lib/api";
 import { useActiveApiKey } from "@/lib/useActiveApiKey";
 import { ProductPageHeader } from "./ProductPageHeader";
+import { MemoryBudgetSettings } from "./MemoryBudgetSettings";
 
 export function SettingsPanel() {
   const namespace = useNamespace();
@@ -539,6 +540,7 @@ export function SettingsPanel() {
       </section>
 
       <ProviderConfigSection apiKey={apiKey} onError={setKeyError} />
+      <MemoryBudgetSettings key={apiKey} apiKey={apiKey} />
 
       <div className="border-y border-fault/30 bg-fault/5 py-6">
         <h2 className="px-0 text-2xl font-normal text-fault">
@@ -614,6 +616,7 @@ function ProviderConfigSection({
   const [model, setModel] = useState("gpt-4o-mini");
   const [apiKeyInput, setApiKeyInput] = useState("");
   const [saveMessage, setSaveMessage] = useState("");
+  const providerTest = useMutation({ mutationFn: api.users.testProvider });
 
   useEffect(() => {
     if (providerQuery.data) {
@@ -628,6 +631,7 @@ function ProviderConfigSection({
     onSuccess: () => {
       setSaveMessage("Saved.");
       setApiKeyInput("");
+      providerTest.reset();
       void queryClient.invalidateQueries({ queryKey: ["user-provider"] });
       void queryClient.invalidateQueries({ queryKey: ["current-user"] });
       onError("");
@@ -701,7 +705,7 @@ function ProviderConfigSection({
           Unable to load provider config.
         </p>
       ) : (
-        <form onSubmit={save} className="mt-5 space-y-4">
+        <form onSubmit={save} onChange={() => providerTest.reset()} className="mt-5 space-y-4">
           <div>
             <label className="block">
               <span className="font-sans text-xs font-medium text-muted">
@@ -775,7 +779,7 @@ function ProviderConfigSection({
               </div>
             </div>
           )}
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <button
               type="submit"
               disabled={updateMutation.isPending}
@@ -783,12 +787,27 @@ function ProviderConfigSection({
             >
               Save Provider
             </button>
+            <button
+              type="button"
+              disabled={providerTest.isPending || updateMutation.isPending}
+              onClick={() => providerTest.mutate()}
+              className="min-h-12 border border-line px-5 font-sans text-xs font-medium text-ink disabled:opacity-50"
+            >
+              {providerTest.isPending ? "Testing…" : "Test saved settings"}
+            </button>
             {saveMessage && (
               <span className="text-base text-signal">
                 {saveMessage}
               </span>
             )}
           </div>
+          <p className="text-sm text-muted">Testing sends one small request using saved settings. Provider charges may apply.</p>
+          {providerTest.error && <p role="alert" className="text-sm text-fault">{providerTest.error.message}</p>}
+          {providerTest.data && (
+            <p role="status" className="text-sm text-ink">
+              Connected to {providerTest.data.provider} / {providerTest.data.model} in {providerTest.data.latency_ms} ms.
+            </p>
+          )}
         </form>
       )}
     </div>

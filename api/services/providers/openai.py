@@ -37,6 +37,3 @@ class ChatCompletionsExtractionProvider(ExtractionProvider):
         response.raise_for_status()
         content = extract_chat_message_content(response.json())
         return parse_memory_json(content)
-
-
-OpenAIExtractionProvider = ChatCompletionsExtractionProvider

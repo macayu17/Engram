@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     extraction_model: str = "gpt-4o-mini"
     max_memories_injected: int = 5
+    max_memory_tokens: int = Field(default=2048, ge=0, le=32768)
     retrieval_threshold: float = 0.3
     dedup_threshold: float = 0.95
     memory_refinement_threshold: float = 0.8

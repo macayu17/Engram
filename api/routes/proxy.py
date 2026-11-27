@@ -6,6 +6,7 @@ import asyncpg
 from fastapi import APIRouter, Header, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
 
+from api.config import settings
 from api.db.connection import get_pool
 from api.services.entitlements import QuotaExceeded, enforce_workspace_limit, quota_headers
 from api.services.extraction import build_capture_response_body, extract_assistant_response_text
@@ -150,6 +151,7 @@ async def prepare_authenticated_proxy_request(
                     override_provider=provider,
                     override_provider_key=override_provider_key,
                     namespace=namespace,
+                    max_memory_tokens=int(user.get("max_memory_tokens", settings.max_memory_tokens)),
                 )
         except QuotaExceeded as error:
             raise HTTPException(

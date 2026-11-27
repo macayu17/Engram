@@ -203,6 +203,12 @@ Background extraction uses PostgreSQL jobs with bounded retries, leases and an a
 
 The product dashboard separates pending, approved and rejected memories, supports bulk review, and compares proposed changes against the approved fact. History records manual edits and accepted changes; restoring a version creates another history entry. The Overview shows operational status, and Playground shows the actual retrieval event with each injected fact and its score.
 
+Review cards include a conversation excerpt when their source capture is available in the same project. Excerpts contain the latest user message, never injected system context. Clearing raw captures removes these excerpts.
+
+Settings lets each user set `max_memory_tokens` through `PATCH /users/me/config` (0–32768, default 2048). Proxy requests can override it with `engram_memory_token_budget` in the JSON body. The budget covers the complete memory-context block, including its wrapper, using UTF-8 byte length as a conservative token estimate rather than a provider-specific tokenizer. Whole facts are kept in ranked order until the next fact would exceed the budget. A budget of 0 disables memory injection while chat forwarding and extraction continue. This does not limit the user's messages or the provider's response.
+
+Workspace owners and admins can use **Test saved settings** in Settings or `POST /users/me/provider/test`. It sends one short request to the saved model, caps the reply at 16 tokens and times out after 20 seconds. Tests run only when requested, may incur provider charges, and do not store conversations or extract memories.
+
 Use the project selector to isolate work. API memory creation, capture and search accept `namespace`; proxy calls accept `X-Engram-Namespace` or `namespace` in the JSON body. Names start with a letter or digit and contain up to 80 letters, digits, periods, underscores or hyphens. Existing data stays in `default`. `personal` is a separate scope: retrieval includes it only with explicit `include_personal: true` on an API-key request. Expired memories stay inspectable but are excluded from retrieval and deduplication.
 
 Review endpoints include `POST /memories/review/bulk`, `GET /memories/revisions`, `POST /memories/revisions/{id}/accept`, `/reject` or `/keep_both`, `GET /memories/{id}/history`, and `POST /memories/{id}/restore`. Connections provides `GET /connections/status`, `POST /connections/jobs/{id}/retry`, and `DELETE /connections/captures?older_than_days=30&namespace=default`.
@@ -236,6 +242,7 @@ User endpoints:
 - `PATCH /users/me/config`
 - `GET /users/me/provider`
 - `PATCH /users/me/provider`
+- `POST /users/me/provider/test`
 - `POST /users/me/api-key`
 
 Memory endpoints:
@@ -422,6 +429,16 @@ python scripts/verify_full_flow.py
 ```
 
 The flow tests all seven tools through an MCP stdio connection. The standalone `scripts/verify_mcp_tools.mjs` requires an explicit `ENGRAM_API_URL` and a fresh test account's `ENGRAM_API_KEY`; it uses `ENGRAM_NAMESPACE` when set. Run it against a local API configured with `scripts/mock_openai_provider.py`. It checks that capture reaches pending review and that search returns the memory created by the test. The full-flow runner deletes its temporary user; standalone runs leave extracted test facts in that account.
+
+Browser verification uses local test services with Clerk disabled, a configured provider-key encryption key, and both `OPENAI_BASE_URL` and `GEMINI_BASE_URL` pointing to `http://localhost:18080/v1`, served by `python scripts/mock_openai_provider.py`. Start the local API and dashboard, then run:
+
+```bash
+cd dashboard
+npx playwright install chromium
+npm run verify:browser
+```
+
+Override the origins with `ENGRAM_TEST_API_URL` and `ENGRAM_TEST_DASHBOARD_URL`; both must be loopback addresses. `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` can select an installed browser. The verifier creates and deletes its own test accounts.
 
 Workspace isolation with local Compose services and a configured service key:
 

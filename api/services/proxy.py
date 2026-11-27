@@ -15,6 +15,8 @@ from api.services.users import get_workspace_provider_context
 
 
 logger = logging.getLogger(__name__)
+MEMORY_CONTEXT_PREFIX = "[MEMORY CONTEXT]\nThe following facts are known about this user from previous conversations:\n"
+MEMORY_CONTEXT_SUFFIX = "\n[END MEMORY CONTEXT]"
 
 
 @dataclass
@@ -74,18 +76,25 @@ async def prepare_proxy_request(
     override_provider: str | None = None,
     override_provider_key: str | None = None,
     namespace: str = "default",
+    max_memory_tokens: int | None = None,
 ) -> PreparedProxyRequest:
     if requested_external_id is not None and external_id != requested_external_id:
         raise PermissionError("X-Engram-User-ID does not match the authenticated user")
     conversation_id = uuid4()
     body = copy.deepcopy(request_body)
     include_personal = body.pop("engram_include_personal", False) is True
+    memory_budget = body.pop("engram_memory_token_budget", max_memory_tokens)
+    if memory_budget is None:
+        memory_budget = settings.max_memory_tokens
+    if type(memory_budget) is not int or not 0 <= memory_budget <= 32768:
+        raise ValueError("engram_memory_token_budget must be an integer between 0 and 32768")
     injected_count = 0
     query = get_retrieval_query(body)
     if not disable_injection:
         try:
             async with db.transaction():
-                memories = await retrieve_memories(user_id, org_id, query, db, max_memories_injected, retrieval_threshold, namespace=namespace, include_personal=include_personal, focused=True)
+                memories = await retrieve_memories(user_id, org_id, query, db, max_memories_injected, retrieval_threshold, namespace=namespace, include_personal=include_personal, focused=True) if memory_budget else []
+            memories = fit_memory_budget(memories, memory_budget)
             injected_count = len(memories)
             body = inject_memories(body, memories)
         except Exception as error:
@@ -133,6 +142,7 @@ async def build_proxy_passthrough_result(
     resolved = resolve_user_provider(fallback_row, override_provider=provider)
     body = copy.deepcopy(request_body)
     body.pop("engram_include_personal", None)
+    body.pop("engram_memory_token_budget", None)
     provider_response = await forward_to_provider(body, resolved, incoming_headers)
     return ProxyResult(
         provider_response.content,
@@ -147,10 +157,16 @@ def build_memory_context(memories: list[dict[str, object]]) -> str:
     if not memories:
         return ""
     facts = "\n".join(f"- {memory['content']}" for memory in memories)
-    return (
-        "[MEMORY CONTEXT]\nThe following facts are known about this user from previous conversations:\n"
-        f"{facts}\n[END MEMORY CONTEXT]"
-    )
+    return f"{MEMORY_CONTEXT_PREFIX}{facts}{MEMORY_CONTEXT_SUFFIX}"
+
+
+def fit_memory_budget(memories: list[dict[str, object]], budget: int) -> list[dict[str, object]]:
+    used = len(MEMORY_CONTEXT_PREFIX.encode("utf-8")) + len(MEMORY_CONTEXT_SUFFIX.encode("utf-8"))
+    for index, memory in enumerate(memories):
+        used += len(str(memory["content"]).encode("utf-8")) + 2 + (1 if index else 0)
+        if used > budget:
+            return memories[:index]
+    return memories
 
 
 def inject_memories(body: dict[str, object], memories: list[dict[str, object]]) -> dict[str, object]:

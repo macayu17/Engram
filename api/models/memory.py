@@ -33,6 +33,7 @@ class MemoryResponse(BaseModel):
     last_accessed: datetime | None
     created_at: datetime
     source_conversation_id: UUID4 | None
+    source_quote: str | None = None
     status: MemoryStatus
     category: str
     pinned: bool

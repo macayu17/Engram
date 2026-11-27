@@ -78,6 +78,7 @@ class ApiKeyCreateResponse(ApiKeyResponse):
 
 class UserConfigUpdate(BaseModel):
     max_memories_injected: int | None = Field(default=None, ge=1, le=20)
+    max_memory_tokens: int | None = Field(default=None, ge=0, le=32768)
     retrieval_threshold: float | None = Field(default=None, ge=0, le=1)
     dedup_threshold: float | None = Field(default=None, ge=0, le=1)
 
@@ -98,6 +99,7 @@ class WorkspaceUsageResponse(BaseModel):
 
 class UserConfigResponse(BaseModel):
     max_memories_injected: int
+    max_memory_tokens: int = 2048
     retrieval_threshold: float
     dedup_threshold: float
 

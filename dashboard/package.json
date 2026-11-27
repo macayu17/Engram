@@ -8,7 +8,8 @@
     "start": "next start -p 3001",
     "typecheck": "next typegen && tsc --noEmit",
     "verify:clerk": "node scripts/verify-clerk-setup.mjs",
-    "verify:logic": "node scripts/verify-dashboard-logic.mjs"
+    "verify:logic": "node scripts/verify-dashboard-logic.mjs",
+    "verify:browser": "node ../scripts/verify_dashboard_browser.mjs"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.5.17",
@@ -24,6 +25,7 @@
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
     "autoprefixer": "^10.4.20",
+    "playwright": "^1.65.1",
     "postcss": "^8.5.10",
     "tailwindcss": "^3.4.13",
     "typescript": "^5.4.0"

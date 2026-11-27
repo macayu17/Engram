@@ -8,6 +8,7 @@ export type Memory = {
   last_accessed: string | null;
   created_at: string;
   source_conversation_id: string | null;
+  source_quote?: string | null;
   status: "pending" | "approved" | "rejected";
   category: string;
   pinned: boolean;
@@ -34,6 +35,7 @@ export type MemoryRevision = {
   kind: "update" | "conflict";
   status: string;
   source_conversation_id: string | null;
+  source_quote?: string | null;
   namespace: string;
   created_at: string;
 };
@@ -182,6 +184,7 @@ export type UserCreateResponse = User & {
 
 export type UserConfig = {
   max_memories_injected: number;
+  max_memory_tokens: number;
   retrieval_threshold: number;
   dedup_threshold: number;
 };
@@ -642,6 +645,7 @@ export const api = {
     provider: () => request<UserProviderConfig>("GET", "/users/me/provider"),
     updateProvider: (payload: UserProviderConfigUpdate) =>
       request<UserProviderConfig>("PATCH", "/users/me/provider", payload),
+    testProvider: () => request<{ provider: string; model: string; latency_ms: number }>("POST", "/users/me/provider/test"),
     regenerateKey: () =>
       request<UserCreateResponse>("POST", "/users/me/api-key"),
     deleteMe: () => request<void>("DELETE", "/users/me"),

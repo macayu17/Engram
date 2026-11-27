@@ -10,7 +10,7 @@ from api.services.security import api_key_hashes_match, encrypt_provider_key, ge
 
 
 _USER_COLUMNS: str = (
-    "id, external_id, api_key_hash, created_at, max_memories_injected, "
+    "id, external_id, api_key_hash, created_at, max_memories_injected, max_memory_tokens, "
     "retrieval_threshold, dedup_threshold, extraction_provider, "
     "extraction_model, openai_api_key_encrypted, gemini_api_key_encrypted, anthropic_api_key_encrypted"
 )
@@ -24,6 +24,7 @@ class CachedUser(TypedDict):
     api_key_hash: str
     created_at: object
     max_memories_injected: int
+    max_memory_tokens: int
     retrieval_threshold: float
     dedup_threshold: float
     extraction_provider: str
@@ -290,7 +291,7 @@ async def get_user_by_api_key(api_key: str, db: asyncpg.Connection) -> asyncpg.R
         """
         SELECT users.id, membership.org_id, membership.role, users.external_id,
                users.api_key_hash, users.created_at, users.max_memories_injected,
-               users.retrieval_threshold, users.dedup_threshold,
+               users.retrieval_threshold, users.dedup_threshold, users.max_memory_tokens,
                orgs.extraction_provider, orgs.extraction_model,
                orgs.openai_api_key_encrypted, orgs.gemini_api_key_encrypted,
                orgs.anthropic_api_key_encrypted
@@ -313,7 +314,7 @@ async def get_user_by_api_key(api_key: str, db: asyncpg.Connection) -> asyncpg.R
             """
         SELECT users.id, user_api_keys.org_id, org_memberships.role,
                users.external_id, user_api_keys.api_key_hash, users.created_at,
-               users.max_memories_injected, users.retrieval_threshold, users.dedup_threshold,
+               users.max_memories_injected, users.retrieval_threshold, users.dedup_threshold, users.max_memory_tokens,
                orgs.extraction_provider, orgs.extraction_model,
                orgs.openai_api_key_encrypted, orgs.gemini_api_key_encrypted,
                orgs.anthropic_api_key_encrypted, user_api_keys.last_used_at
@@ -366,7 +367,7 @@ async def delete_user(user_id: object, db: asyncpg.Connection) -> bool:
 async def get_user_config(user_id: object, db: asyncpg.Connection) -> dict[str, object]:
     row = await db.fetchrow(
         """
-        SELECT max_memories_injected, retrieval_threshold, dedup_threshold
+        SELECT max_memories_injected, max_memory_tokens, retrieval_threshold, dedup_threshold
         FROM users
         WHERE id = $1
         """,
@@ -400,6 +401,7 @@ async def update_user_config(
     retrieval_threshold: float | None,
     dedup_threshold: float | None,
     db: asyncpg.Connection,
+    max_memory_tokens: int | None = None,
 ) -> dict[str, object]:
     row = await db.fetchrow(
         """
@@ -407,17 +409,20 @@ async def update_user_config(
         SET
             max_memories_injected = COALESCE($2, max_memories_injected),
             retrieval_threshold = COALESCE($3, retrieval_threshold),
-            dedup_threshold = COALESCE($4, dedup_threshold)
+            dedup_threshold = COALESCE($4, dedup_threshold),
+            max_memory_tokens = COALESCE($5, max_memory_tokens)
         WHERE id = $1
-        RETURNING max_memories_injected, retrieval_threshold, dedup_threshold
+        RETURNING max_memories_injected, max_memory_tokens, retrieval_threshold, dedup_threshold
         """,
         user_id,
         max_memories_injected,
         retrieval_threshold,
         dedup_threshold,
+        max_memory_tokens,
     )
     if row is None:
         raise RuntimeError("User not found")
+    clear_cached_user(user_id)
     return dict(row)
 
 
@@ -593,6 +598,7 @@ def cache_user_auth(api_key_hash: str, row: asyncpg.Record | dict[str, object]) 
         "api_key_hash": api_key_hash,
         "created_at": row["created_at"],
         "max_memories_injected": int(max_memories_injected),
+        "max_memory_tokens": int(get_row_value(row, "max_memory_tokens", settings.max_memory_tokens)),
         "retrieval_threshold": float(retrieval_threshold),
         "dedup_threshold": float(dedup_threshold),
         "extraction_provider": str(extraction_provider),

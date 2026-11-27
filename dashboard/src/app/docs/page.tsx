@@ -306,12 +306,21 @@ curl -X POST http://localhost:8000/orgs/<org_id>/members \\
         <p className={prose}>
           Run <Code>python -m api.eval.retrieval_eval</Code> before changing a weight. On the golden set it scores <b>recall@5 0.969</b> and <b>precision 0.745</b>, injecting 1.8 memories per query.
         </p>
+        <p className={`mt-3 ${prose}`}>
+          In Settings, set the maximum memory tokens added to proxy prompts. The default is 2048; 0 disables injection.
+          The budget uses a conservative estimate and keeps whole facts in ranked order. Actual counts vary by model.
+          API clients can set <Code>max_memory_tokens</Code> through <Code>PATCH /users/me/config</Code> or override one request with <Code>engram_memory_token_budget</Code>.
+        </p>
 
         <h2 id="extraction" className={heading}>
           Extraction
         </h2>
         <p className={prose}>
           Extraction runs as a Postgres-backed job with bounded retries. When a new fact lands near an existing memory (cosine above <Code>RECONCILE_THRESHOLD</Code>, default 0.6), one extra model call decides: add it, propose an update, flag a conflict, or discard it as redundant. Updates and conflicts need approval. Disable with <Code>ENABLE_RECONCILIATION=false</Code>.
+        </p>
+        <p className={`mt-3 ${prose}`}>
+          Review shows the source conversation excerpt when available. Settings also offers an optional test of the saved provider and model.
+          Each test sends one short request, may incur provider charges, and creates no memories.
         </p>
 
         <h2 id="deploy" className={heading}>

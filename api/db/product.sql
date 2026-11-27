@@ -98,7 +98,9 @@ BEGIN
             ORDER BY position),'[]'::jsonb)
         FROM jsonb_array_elements(memory_snapshots) WITH ORDINALITY AS entries(item,position)
     ) WHERE user_id=OLD.user_id AND org_id=OLD.org_id
-        AND OLD.id=ANY(retrieved_memory_ids) AND memory_snapshots IS NOT NULL;
+        AND OLD.id=ANY(retrieved_memory_ids) AND memory_snapshots IS NOT NULL
+        AND EXISTS (SELECT 1 FROM users WHERE id=OLD.user_id)
+        AND EXISTS (SELECT 1 FROM orgs WHERE id=OLD.org_id);
     IF TG_OP='DELETE' THEN
         RETURN OLD;
     END IF;

@@ -21,6 +21,7 @@ from api.models.user import (
     WorkspaceUsageResponse,
 )
 from api.services.entitlements import get_workspace_usage
+from api.services.provider_checks import check_saved_provider
 from api.services.users import (
     create_user_api_key,
     create_user,
@@ -38,6 +39,13 @@ from api.services.users import (
 
 
 router = APIRouter()
+
+
+@router.post("/me/provider/test")
+async def test_current_user_provider_route(user: asyncpg.Record = Depends(get_current_user)) -> dict[str, object]:
+    if user["role"] not in ("owner", "admin"):
+        raise HTTPException(status_code=403, detail="Only workspace owners and admins can test provider settings")
+    return await check_saved_provider(user)
 
 
 @router.post("", response_model=UserCreateResponse, status_code=status.HTTP_201_CREATED)
@@ -123,6 +131,7 @@ async def update_current_user_config_route(
         payload.retrieval_threshold,
         payload.dedup_threshold,
         db,
+        max_memory_tokens=payload.max_memory_tokens,
     )
 
 

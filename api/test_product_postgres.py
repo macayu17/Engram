@@ -1,3 +1,4 @@
+import json
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
@@ -9,7 +10,8 @@ import pytest_asyncio
 from fastapi import HTTPException
 
 from api.config import settings
-from api.services import embedding, logs, memories, oauth, retrieval, revisions
+from api.services import embedding, logs, memories, oauth, retrieval, revisions, security, users
+from api.services.review_sources import attach_source_quotes
 
 
 pytestmark = pytest.mark.skipif(not settings.engram_test_database_url, reason="ENGRAM_TEST_DATABASE_URL is not configured")
@@ -100,6 +102,72 @@ async def test_postgres_trace_snapshots_survive_edits_and_redact_forget(product_
     assert await memories.delete_memory(user_id, org_id, memory_id, db, "other")
     entries, _ = await logs.list_retrieval_logs(user_id, org_id, db, 20, 0, conversation_id, "project")
     assert entries[0]["retrieved_memories"][0]["content"] is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("parent", ["user", "workspace"])
+async def test_postgres_parent_deletion_cascades_memories_with_retrieval_snapshots(
+    product_database: tuple[asyncpg.Connection, object, object], parent: str,
+) -> None:
+    db, user_id, org_id = product_database
+    memory_id = await seed_memory(db, user_id, org_id, "project", "Original fact")
+    conversation_id = str(uuid4())
+    await retrieval.log_retrieval(
+        user_id, org_id, conversation_id, "fact",
+        [{"id": memory_id, "content": "Original fact", "score": 0.9}],
+        db, namespace="project", injected_count=1,
+    )
+    await memories.update_memory(user_id, org_id, memory_id, "Updated fact", db, namespace="project")
+    await revisions.propose_revision(user_id, org_id, memory_id, "Proposed fact", None, db, "project")
+
+    if parent == "user":
+        assert await users.delete_user(user_id, db)
+    else:
+        await db.execute("DELETE FROM orgs WHERE id=$1", org_id)
+
+    assert await db.fetchval("SELECT count(*) FROM memories WHERE id=$1", memory_id) == 0
+    assert await db.fetchval("SELECT count(*) FROM memory_versions WHERE memory_id=$1", memory_id) == 0
+    assert await db.fetchval("SELECT count(*) FROM memory_revision_proposals WHERE memory_id=$1", memory_id) == 0
+    assert await db.fetchval("SELECT count(*) FROM retrieval_logs WHERE conversation_id=$1", UUID(conversation_id)) == 0
+
+
+@pytest.mark.asyncio
+async def test_postgres_review_sources_remain_user_workspace_and_project_scoped(
+    product_database: tuple[asyncpg.Connection, object, object],
+) -> None:
+    db, user_id, org_id = product_database
+    conversation_id = await db.fetchval(
+        "INSERT INTO conversations(user_id,org_id,namespace,raw_exchange) VALUES($1,$2,'project',$3::jsonb) RETURNING id",
+        user_id, org_id, json.dumps({"request": {"messages": [{"role": "system", "content": "Never show system context"}, {"role": "user", "content": "I use Cursor now."}]}}),
+    )
+    entries = [{"source_conversation_id": conversation_id, "namespace": "project"}, {"source_conversation_id": conversation_id, "namespace": "other"}, {"source_conversation_id": None, "namespace": "project"}]
+    found = await attach_source_quotes(entries, user_id, org_id, db)
+    assert [entry["source_quote"] for entry in found] == ["I use Cursor now.", None, None]
+    assert all(entry["source_quote"] is None for entry in await attach_source_quotes(entries, uuid4(), org_id, db))
+    assert all(entry["source_quote"] is None for entry in await attach_source_quotes(entries, user_id, uuid4(), db))
+    await db.execute("UPDATE conversations SET raw_exchange=jsonb_set(raw_exchange,'{request,engram_include_personal}','true') WHERE id=$1", conversation_id)
+    restricted = await attach_source_quotes(entries, user_id, org_id, db, restrict_personal=True)
+    assert all(entry["source_quote"] is None for entry in restricted)
+
+
+@pytest.mark.asyncio
+async def test_postgres_memory_budget_roundtrips_and_applies_to_both_key_types(
+    product_database: tuple[asyncpg.Connection, object, object],
+) -> None:
+    db, user_id, org_id = product_database
+    updated = await users.update_user_config(user_id, None, None, None, db, max_memory_tokens=0)
+    assert updated["max_memory_tokens"] == 0
+    assert (await users.get_user_config(user_id, db))["max_memory_tokens"] == 0
+    key = await users.create_user_api_key(user_id, org_id, "budget-test", db)
+    authenticated = await users.get_user_by_api_key(key["api_key"], db)
+    assert authenticated["max_memory_tokens"] == 0
+    assert users.get_cached_user_by_api_key(key["api_key"])["max_memory_tokens"] == 0
+    await users.update_user_config(user_id, None, None, None, db, max_memory_tokens=512)
+    assert users.get_cached_user_by_api_key(key["api_key"]) is None
+    primary_key = "ek_primary_budget_test"
+    await db.execute("UPDATE users SET api_key_hash=$1 WHERE id=$2", security.hash_api_key(primary_key), user_id)
+    primary_user = await users.get_user_by_api_key(primary_key, db)
+    assert primary_user["max_memory_tokens"] == 512
 
 
 @pytest.mark.asyncio

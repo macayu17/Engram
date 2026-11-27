@@ -1,3 +1,4 @@
+from functools import lru_cache
 from typing import Protocol
 
 from api.config import settings
@@ -16,6 +17,7 @@ def load_model() -> None:
 
     global _model
     _model = SentenceTransformer(settings.embedding_model)
+    _cached_embedding.cache_clear()
 
 
 def is_model_loaded() -> bool:
@@ -29,7 +31,14 @@ def get_model() -> EmbeddingModel:
 
 
 def embed(text: str) -> list[float]:
-    return to_float_vector(get_model().encode(text, normalize_embeddings=True))
+    if len(text) > 8192:
+        return to_float_vector(get_model().encode(text, normalize_embeddings=True))
+    return list(_cached_embedding(get_model(), text))
+
+
+@lru_cache(maxsize=64)
+def _cached_embedding(model: EmbeddingModel, text: str) -> tuple[float, ...]:
+    return tuple(to_float_vector(model.encode(text, normalize_embeddings=True)))
 
 
 def embed_batch(texts: list[str]) -> list[list[float]]:

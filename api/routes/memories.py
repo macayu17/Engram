@@ -25,6 +25,7 @@ from api.models.memory import (
 )
 from api.services.extraction import capture_conversation_memories
 from api.services.proxy import build_memory_context
+from api.services.review_sources import attach_source_quotes
 from api.services.scopes import resolve_namespace, require_personal_permission
 from api.services.revisions import RevisionDecision, RevisionStatus, decide_revision, list_revisions, memory_history, restore_memory
 from api.services.entitlements import QuotaExceeded, enforce_workspace_limit, quota_headers
@@ -105,6 +106,7 @@ async def list_review_memories_route(
 ) -> dict[str, object]:
     namespace = resolve_namespace(user, namespace)
     memories, total = await list_memories(user["id"], user["org_id"], db, limit, offset, None, "created_at", "desc", "pending", None, namespace=namespace)
+    memories = await attach_source_quotes(memories, user["id"], user["org_id"], db, restrict_personal=user.get("oauth_namespace") is not None)
     return {"memories": memories, "total": total, "limit": limit, "offset": offset}
 
 
@@ -212,7 +214,8 @@ async def revisions_route(
     namespace: Namespace | None = None, status: RevisionStatus = "pending",
     user: asyncpg.Record = Depends(get_current_user), db: asyncpg.Connection = Depends(get_db),
 ) -> dict[str, object]:
-    return {"revisions": await list_revisions(user["id"], user["org_id"], db, resolve_namespace(user, namespace), status)}
+    revisions = await list_revisions(user["id"], user["org_id"], db, resolve_namespace(user, namespace), status)
+    return {"revisions": await attach_source_quotes(revisions, user["id"], user["org_id"], db, restrict_personal=user.get("oauth_namespace") is not None)}
 
 
 @router.post("/revisions/{revision_id}/{decision}")

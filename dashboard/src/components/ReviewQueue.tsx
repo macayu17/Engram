@@ -19,6 +19,7 @@ type QueueEntry = {
   id: string;
   createdAt: string;
   source: string | null;
+  sourceQuote: string | null;
   fact: string;
   previous?: string;
   actions: Action[];
@@ -45,6 +46,7 @@ function pendingEntry(memory: Memory): QueueEntry {
     id: memory.id,
     createdAt: memory.created_at,
     source: memory.source || null,
+    sourceQuote: memory.source_quote ?? null,
     fact: memory.content,
     actions: [
       { label: "Forget", style: "line", run: () => api.memories.update(memory.id, { status: "rejected" }), done: "Forgotten" },
@@ -72,6 +74,7 @@ function revisionEntry(revision: MemoryRevision): QueueEntry {
     id: revision.memory_id,
     createdAt: revision.created_at,
     source: null,
+    sourceQuote: revision.source_quote ?? null,
     fact: revision.proposed_content,
     previous: revision.original_content,
     actions,
@@ -300,7 +303,7 @@ function ReviewItem({ entry, gone, disabled, onAction }: { entry: QueueEntry; go
           {entry.source ? ` · via ${entry.source}` : ""}
         </span>
       </div>
-      <div className="text-base text-ink">
+      <div className="min-w-0 break-words text-base text-ink">
         {entry.previous && entry.kind === "update" && (
           <>
             <del className="text-ink-muted">{entry.previous}</del>
@@ -309,6 +312,12 @@ function ReviewItem({ entry, gone, disabled, onAction }: { entry: QueueEntry; go
         )}
         {entry.fact}
         {entry.previous && entry.kind === "conflict" && <span className="text-ink-muted"> vs. existing: {entry.previous}</span>}
+        {entry.sourceQuote && (
+          <blockquote className="mt-3 border-l-2 border-line pl-3 text-sm text-ink-muted">
+            <span className="mb-1 block font-mono text-xs">Conversation excerpt</span>
+            <p className="whitespace-pre-wrap break-words">{entry.sourceQuote}</p>
+          </blockquote>
+        )}
       </div>
       <div className="flex flex-wrap gap-2 lg:row-span-2 lg:self-center lg:justify-end">
         {entry.actions.map((action) => (

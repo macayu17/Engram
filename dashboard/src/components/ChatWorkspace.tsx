@@ -23,17 +23,30 @@ type VisualMessage = {
 
 export function ChatWorkspace() {
   const namespace = useNamespace();
-  const [draft, setDraft] = useState("");
-  const [provider, setProvider] = useState("openai");
-  const [model, setModel] = useState("gpt-4o-mini");
-  const [messages, setMessages] = useState<VisualMessage[]>([]);
   const apiKey = useActiveApiKey();
+
+  return <WorkspaceChat key={JSON.stringify([apiKey, namespace])} apiKey={apiKey} namespace={namespace} />;
+}
+
+function WorkspaceChat({ apiKey, namespace }: { apiKey: string; namespace: string }) {
+  const [draft, setDraft] = useState("");
+  const [chosenProvider, setProvider] = useState<string | null>(null);
+  const [chosenModel, setModel] = useState<string | null>(null);
+  const [messages, setMessages] = useState<VisualMessage[]>([]);
   const [error, setError] = useState("");
   const userQuery = useQuery({
     queryKey: ["current-user", apiKey, namespace],
     queryFn: () => api.users.me(),
     enabled: Boolean(apiKey) && apiKey.startsWith("ek_"),
   });
+  const providerQuery = useQuery({
+    queryKey: ["user-provider", apiKey, namespace],
+    queryFn: () => api.users.provider(),
+    enabled: apiKey.startsWith("ek_"),
+  });
+  const provider = chosenProvider ?? providerQuery.data?.extraction_provider ?? "openai";
+  const model = chosenModel ?? providerQuery.data?.extraction_model ?? "";
+  const canChat = apiKey.startsWith("ek_") && Boolean(userQuery.data) && Boolean(providerQuery.data) && Boolean(model.trim());
   const chatHistory = useMemo<ChatMessage[]>(
     () =>
       messages.map((message) => ({
@@ -43,19 +56,8 @@ export function ChatWorkspace() {
     [messages],
   );
   const chatMutation = useMutation({
-    mutationFn: (content: string) => {
-      if (!userQuery.data) {
-        throw new Error("Save or generate an Engram key in Settings first.");
-      }
-      return api.chat.send({
-        externalId: userQuery.data.external_id,
-        provider,
-        model: model.trim(),
-        namespace,
-        messages: [...chatHistory, { role: "user", content }],
-      });
-    },
-    onSuccess: (response, content) => {
+    mutationFn: api.chat.send,
+    onSuccess: (response, request) => {
       setMessages((currentMessages) => [
         ...currentMessages,
         {
@@ -64,7 +66,7 @@ export function ChatWorkspace() {
           content: response.content,
           injectedCount: response.injectedCount,
           conversationId: response.conversationId,
-          requestContent: content,
+          requestContent: request.messages[request.messages.length - 1].content,
         },
       ]);
     },
@@ -79,7 +81,7 @@ export function ChatWorkspace() {
 
   function sendDraftMessage() {
     const content = draft.trim();
-    if (!content || chatMutation.isPending) {
+    if (!content || !canChat || !userQuery.data || chatMutation.isPending) {
       return;
     }
     setError("");
@@ -92,7 +94,13 @@ export function ChatWorkspace() {
         content,
       },
     ]);
-    chatMutation.mutate(content);
+    chatMutation.mutate({
+      externalId: userQuery.data.external_id,
+      provider,
+      model: model.trim(),
+      namespace,
+      messages: [...chatHistory, { role: "user", content }],
+    });
   }
 
   function submitMessage(event: FormEvent<HTMLFormElement>) {
@@ -112,11 +120,13 @@ export function ChatWorkspace() {
     setError("");
   }
 
-  const canChat =
-    Boolean(apiKey) && apiKey.startsWith("ek_") && Boolean(userQuery.data);
-  const lastAssistantMessage = [...messages]
-    .reverse()
-    .find((message) => message.role === "assistant");
+  let lastAssistantMessage: VisualMessage | undefined;
+  for (let index = messages.length - 1; index >= 0; index--) {
+    if (messages[index].role === "assistant") {
+      lastAssistantMessage = messages[index];
+      break;
+    }
+  }
 
   return (
     <section className="space-y-10">
@@ -128,7 +138,8 @@ export function ChatWorkspace() {
           <button
             type="button"
             onClick={clearChat}
-            className="inline-flex min-h-10 items-center rounded-sm border border-line px-4 font-sans text-xs font-medium text-muted transition hover:border-signal hover:text-signal active:translate-y-px"
+            disabled={chatMutation.isPending}
+            className="inline-flex min-h-10 items-center rounded-sm border border-line px-4 font-sans text-xs font-medium text-muted transition hover:border-signal hover:text-signal active:translate-y-px disabled:opacity-50"
           >
             Clear view
           </button>
@@ -180,8 +191,7 @@ export function ChatWorkspace() {
               disabled={
                 !canChat ||
                 chatMutation.isPending ||
-                !draft.trim() ||
-                !model.trim()
+                !draft.trim()
               }
               className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-ink px-5 font-sans text-xs font-medium text-ink transition hover:border-signal hover:bg-signal hover:text-paper disabled:cursor-not-allowed disabled:opacity-50"
             >
@@ -220,11 +230,11 @@ export function ChatWorkspace() {
                     const nextProvider = event.target.value;
                     setProvider(nextProvider);
                     setModel(
-                      (
+                      nextProvider === providerQuery.data?.extraction_provider ? providerQuery.data.extraction_model : (
                         {
                           openai: "gpt-4o-mini",
                           anthropic: "claude-sonnet-4-20250514",
-                          gemini: "gemini-2.5-flash",
+                          gemini: "gemini-flash-lite-latest",
                           ollama: "qwen2.5:3b",
                         } as Record<string, string>
                       )[nextProvider],
@@ -276,6 +286,16 @@ export function ChatWorkspace() {
           {apiKey && userQuery.isError && (
             <p className="mt-5 text-base leading-7 text-fault">
               The saved key could not authenticate.
+            </p>
+          )}
+          {apiKey.startsWith("ek_") && providerQuery.isPending && (
+            <p role="status" className="mt-5 text-base text-muted">
+              Loading workspace provider…
+            </p>
+          )}
+          {apiKey && providerQuery.isError && (
+            <p role="alert" className="mt-5 text-base text-fault">
+              {providerQuery.error.message}
             </p>
           )}
         </aside>

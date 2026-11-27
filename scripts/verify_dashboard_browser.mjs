@@ -133,6 +133,17 @@ try {
   assert.equal(await page.getByText(message, { exact: true }).count(), 0);
   checks.accountSwitchClearsConversation = true;
 
+  await page.goto(`${dashboardUrl}/settings`);
+  await providerForm.locator("select").selectOption("openai");
+  await providerForm.locator('input[type="password"]').fill("unsaved-key-from-another-account");
+  await page.evaluate((key) => {
+    localStorage.setItem("engram_api_key", key);
+    window.dispatchEvent(new Event("engram-api-key-changed"));
+  }, first.api_key);
+  await page.waitForFunction(() => document.querySelector('input[placeholder="gpt-4o-mini"]')?.value === "workspace-gemini-model");
+  assert.equal(await providerForm.locator('input[type="password"]').inputValue(), "");
+  checks.accountSwitchClearsProviderDraft = true;
+
   const unavailable = await context.newPage();
   let proxyRequests = 0;
   unavailable.on("request", (request) => { if (request.url().endsWith("/v1/chat")) proxyRequests++; });

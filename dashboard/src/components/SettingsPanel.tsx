@@ -540,7 +540,7 @@ export function SettingsPanel() {
       </section>
 
       <ProviderConfigSection apiKey={apiKey} onError={setKeyError} />
-      <MemoryBudgetSettings key={apiKey} apiKey={apiKey} />
+      <MemoryBudgetSettings apiKey={apiKey} />
 
       <div className="border-y border-fault/30 bg-fault/5 py-6">
         <h2 className="px-0 text-2xl font-normal text-fault">

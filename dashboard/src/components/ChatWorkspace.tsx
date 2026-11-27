@@ -24,11 +24,6 @@ type VisualMessage = {
 export function ChatWorkspace() {
   const namespace = useNamespace();
   const apiKey = useActiveApiKey();
-
-  return <WorkspaceChat key={JSON.stringify([apiKey, namespace])} apiKey={apiKey} namespace={namespace} />;
-}
-
-function WorkspaceChat({ apiKey, namespace }: { apiKey: string; namespace: string }) {
   const [draft, setDraft] = useState("");
   const [chosenProvider, setProvider] = useState<string | null>(null);
   const [chosenModel, setModel] = useState<string | null>(null);

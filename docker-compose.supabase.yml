@@ -1,6 +1,8 @@
 services:
   api:
     build: ./api
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     restart: unless-stopped
     ports:
       - "8000:8000"

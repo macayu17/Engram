@@ -4,7 +4,6 @@ import socket
 import subprocess
 import sys
 import time
-from http.client import RemoteDisconnected
 from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
@@ -97,7 +96,7 @@ def wait_for_dashboard(timeout_seconds: int) -> None:
             with urlopen(request, timeout=20) as response:
                 if response.status == 200:
                     return
-        except (HTTPError, URLError, TimeoutError, RemoteDisconnected) as error:
+        except OSError as error:
             last_error = str(error)
         time.sleep(5)
     raise RuntimeError(f"Timed out waiting for dashboard: {last_error}")

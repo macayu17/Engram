@@ -10,6 +10,8 @@ services:
     command: ["npm", "run", "dev"]
 
   dashboard:
+    build:
+      target: builder
     volumes:
       - ./dashboard/src:/app/src
       - ./dashboard/public:/app/public

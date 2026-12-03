@@ -11,10 +11,11 @@ services:
       - pgdata:/var/lib/postgresql/data
       - ./api/db/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U engram -d engram"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U engram -d engram"]
       interval: 5s
       timeout: 5s
       retries: 10
+      start_period: 120s
     ports:
       - "5432:5432"
 
@@ -58,6 +59,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 12
+      start_period: 300s
 
   mcp:
     build: ./mcp

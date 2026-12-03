@@ -36,6 +36,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 12
+      start_period: 300s
 
   mcp:
     build: ./mcp

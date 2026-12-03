@@ -30,6 +30,8 @@ jobs:
           push: true
           provenance: false
           sbom: false
+          cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/engram-mcp:latest
+          cache-to: type=inline
           tags: |
             ghcr.io/${{ github.repository_owner }}/engram-mcp:latest
             ghcr.io/${{ github.repository_owner }}/engram-mcp:${{ github.sha }}

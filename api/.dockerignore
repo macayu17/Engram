@@ -1,4 +1,6 @@
-__pycache__
-*.pyc
-*.log
-.pytest_cache
+Dockerfile
+.dockerignore
+**/__pycache__
+**/*.pyc
+**/*.log
+**/.pytest_cache

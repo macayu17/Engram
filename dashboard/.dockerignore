@@ -1,3 +1,6 @@
+Dockerfile
+.dockerignore
 node_modules
 .next
-*.log
+**/*.log
+**/*.tsbuildinfo

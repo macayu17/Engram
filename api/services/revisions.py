@@ -1,3 +1,4 @@
+import asyncio
 from typing import Literal
 from uuid import UUID
 
@@ -75,7 +76,7 @@ async def decide_revision(
                 VALUES ($1, $2, $3, $4::vector, $5, 'approved', 'extraction', $6, now())
                 """,
                 user_id, org_id, revision["proposed_content"],
-                format_embedding_for_pgvector(embed(revision["proposed_content"])),
+                format_embedding_for_pgvector(await asyncio.to_thread(embed, revision["proposed_content"])),
                 revision["source_conversation_id"], revision["namespace"],
             )
         if decision == "accept":
@@ -91,7 +92,7 @@ async def decide_revision(
                     status='approved',last_confirmed=now()
                 WHERE user_id=$4 AND org_id=$5 AND id=$6
                 """,
-                revision["proposed_content"], format_embedding_for_pgvector(embed(revision["proposed_content"])),
+                revision["proposed_content"], format_embedding_for_pgvector(await asyncio.to_thread(embed, revision["proposed_content"])),
                 revision["source_conversation_id"], user_id, org_id, revision["memory_id"],
             )
         row = await db.fetchrow(
@@ -139,7 +140,7 @@ async def restore_memory(
             """
             UPDATE memories SET content=$1,embedding=$2::vector,category=$3,status=$4,pinned=$5,namespace=$6,expires_at=$7
             WHERE user_id=$8 AND org_id=$9 AND id=$10
-            """, version["content"], format_embedding_for_pgvector(embed(version["content"])), version["category"],
+            """, version["content"], format_embedding_for_pgvector(await asyncio.to_thread(embed, version["content"])), version["category"],
             version["status"], version["pinned"], version["namespace"], version["expires_at"], user_id, org_id, memory_id,
         )
         return await get_memory(user_id, org_id, memory_id, db)

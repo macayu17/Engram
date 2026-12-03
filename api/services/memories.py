@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime
 import json
 from typing import Literal
@@ -33,7 +34,7 @@ async def create_memory(
     namespace: str = "default",
     expires_at: datetime | None = None,
 ) -> dict[str, object]:
-    embedding = embed(content)
+    embedding = await asyncio.to_thread(embed, content)
     result = await store_memory_with_deduplication(
         user_id,
         org_id,
@@ -129,7 +130,7 @@ async def update_memory(
         )
         if current is None:
             return None
-        embedding = format_embedding_for_pgvector(embed(content)) if content is not None else None
+        embedding = format_embedding_for_pgvector(await asyncio.to_thread(embed, content)) if content is not None else None
         row = await db.fetchrow(
             f"""
             UPDATE memories SET content=COALESCE($1,content),embedding=COALESCE($2::vector,embedding),
@@ -303,7 +304,7 @@ async def search_memory_rows_for_listing(
         ORDER BY score DESC
         """,
         *params,
-        format_embedding_for_pgvector(embed(search)),
+        format_embedding_for_pgvector(await asyncio.to_thread(embed, search)),
     )
     return [dict(row) for row in rows]
 

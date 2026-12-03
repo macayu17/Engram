@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 from datetime import UTC, datetime
@@ -133,7 +134,7 @@ async def store_extracted_memories(
         return 0
     from api.services.embedding import embed_batch
 
-    memory_embeddings = embed_batch(memories) if embeddings is None else embeddings
+    memory_embeddings = await asyncio.to_thread(embed_batch, memories) if embeddings is None else embeddings
     memory_decisions = [("add", None) for _ in memories] if decisions is None else decisions
     stored_count = 0
     for index, content in enumerate(memories):
@@ -379,7 +380,7 @@ async def process_conversation_memories(
         return 0, []
     from api.services.embedding import embed_batch
 
-    embeddings = embed_batch(extracted)
+    embeddings = await asyncio.to_thread(embed_batch, extracted)
     candidates_per_fact: list[list[dict[str, object]]] = [[] for _ in extracted]
     if settings.enable_reconciliation:
         async with pool.acquire() as db:

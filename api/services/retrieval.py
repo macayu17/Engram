@@ -1,3 +1,4 @@
+import asyncio
 import json
 import re
 from collections.abc import Mapping, Sequence
@@ -88,7 +89,7 @@ async def retrieve_memories(
         ORDER BY relevance DESC
         LIMIT $5
         """,
-        format_embedding_for_pgvector(embed(query)),
+        format_embedding_for_pgvector(await asyncio.to_thread(embed, query)),
         user_id,
         org_id,
         threshold_value,
@@ -126,7 +127,7 @@ async def log_retrieval(
     memories: list[dict[str, object]], db: asyncpg.Connection,
     namespace: str = "default", injected_count: int | None = None, retrieval_mode: str = "vector",
 ) -> None:
-    query_embedding = format_embedding_for_pgvector(embed(query)) if query.strip() else None
+    query_embedding = format_embedding_for_pgvector(await asyncio.to_thread(embed, query)) if query.strip() else None
     snapshots = [{"memory_id": str(memory["id"]), "content": memory["content"], "score": float(memory["score"]), "namespace": memory.get("namespace", namespace)} for memory in memories]
     await db.execute(
         """

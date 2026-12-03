@@ -23,8 +23,9 @@ api/                 FastAPI service
   dependencies.py    DB connection + auth dependencies
   db/                connection pool, schema.sql (+ product.sql, oauth.sql), schema apply
   routes/            HTTP layer only — no SQL here
-  services/          all logic and SQL: proxy, retrieval, extraction, jobs, revisions,
-                     memories, revisions, entitlements, oauth, scopes, security, providers/
+  services/          all logic and SQL: proxy, retrieval, embedding, extraction, deduplication,
+                     jobs, memories, revisions, review_sources, logs, users, orgs, entitlements,
+                     provider_keys, provider_checks, oauth, scopes, security, providers/
   models/            pydantic v2 request/response models
   eval/              retrieval evaluation harness + golden set
   test_*.py          pytest suite (DB tests need ENGRAM_TEST_DATABASE_URL)
@@ -36,7 +37,7 @@ dashboard/src/       Next.js App Router console + public landing page
   lib/api.ts         the only place the dashboard calls the Engram API
 plugins/             Claude and Codex plugin packages (MCP config + skills)
 scripts/             end-to-end and contract verifiers
-docs/                intent, plans, specs
+docs/                product intent
 ```
 
 ## Coding rules
